@@ -1,0 +1,110 @@
+# Azure DevOps Pipeline: Build and Deploy over SSH
+
+trigger:
+  branches:
+    include:
+      - main
+
+variables:
+  pythonVersion: '3.11'
+  artifactName: 'app_package'
+  packageFile: 'app_package.zip'
+  # Remote deployment settings (set in pipeline Variables or Variable Group)
+  deployPath: '/opt/ports-and-adapters'
+  # Create a service connection named 'sshServiceConnection' in Project Settings → Service connections → SSH
+  sshServiceConnection: 'sshServiceConnection'
+
+stages:
+  - stage: Build
+    displayName: Build and Package
+    jobs:
+      - job: Build
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '$(pythonVersion)'
+
+          - script: |
+              python -m pip install --upgrade pip
+              python -m pip install -e .[dev]
+            displayName: Install dependencies
+
+          - script: |
+              python -m ruff check .
+              python -m mypy src
+              python -m pytest -q
+            displayName: Lint, type-check, and test
+
+          - task: ArchiveFiles@2
+            displayName: Create deployment zip
+            inputs:
+              rootFolderOrFile: '$(Build.SourcesDirectory)'
+              includeRootFolder: false
+              archiveType: 'zip'
+              archiveFile: '$(Build.ArtifactStagingDirectory)/$(packageFile)'
+              replaceExistingArchive: true
+              verbose: true
+              # Only include what we need to run the app
+              # Note: ArchiveFiles@2 lacks native include globs across OS; using default and excluding common junk via .dockerignore/.gitignore helps.
+              # For stricter control, consider using a script to stage specific files into a temp folder before archiving.
+
+          - task: PublishBuildArtifacts@1
+            displayName: Publish artifact
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+              ArtifactName: '$(artifactName)'
+              publishLocation: 'Container'
+
+  - stage: Deploy
+    displayName: Deploy over SSH
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - deployment: DeployToServer
+        displayName: Copy and extract on remote
+        environment: 'prod'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: DownloadBuildArtifacts@1
+                  displayName: Download artifact
+                  inputs:
+                    buildType: 'current'
+                    downloadType: 'single'
+                    artifactName: '$(artifactName)'
+                    downloadPath: '$(Pipeline.Workspace)'
+
+                - task: CopyFilesOverSSH@0
+                  displayName: Copy package to remote
+                  inputs:
+                    sshEndpoint: '$(sshServiceConnection)'
+                    sourceFolder: '$(Pipeline.Workspace)/$(artifactName)'
+                    contents: '$(packageFile)'
+                    targetFolder: '/tmp'
+                    cleanTargetFolder: false
+                    overwrite: true
+
+                - task: SSH@0
+                  displayName: Extract and finalize on remote
+                  inputs:
+                    sshEndpoint: '$(sshServiceConnection)'
+                    runOptions: 'inline'
+                    inline: |
+                      set -euo pipefail
+                      mkdir -p "$(deployPath)"
+                      # Extract the package into the deploy path
+                      if command -v unzip >/dev/null 2>&1; then
+                        unzip -oq /tmp/$(packageFile) -d "$(deployPath)"
+                      else
+                        # Fallback to tar if available and the agent created a tar.gz instead (adjust if needed)
+                        tar -xzf /tmp/$(packageFile) -C "$(deployPath)" || true
+                      fi
+                      # Example: restart a systemd service (optional)
+                      # sudo systemctl restart myapp.service || true
+                    readyTimeout: '20000'
+
