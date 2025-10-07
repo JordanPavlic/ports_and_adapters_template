@@ -1,0 +1,18 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      - APP_ENV=prod
+    command: ["app", "--name", "World"]
+
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    environment:
+      - APP_ENV=dev
+    volumes:
+      - ./:/app
+    command: ["uv", "run", "app", "--name", "Developer"]

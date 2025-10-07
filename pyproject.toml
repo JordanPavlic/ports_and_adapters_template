@@ -1,0 +1,60 @@
+[project]
+name = "ports-and-adapters-template"
+version = "0.1.0"
+description = "A minimal Ports & Adapters (Hexagonal) Python template managed by uv."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.7",
+  "pydantic-settings>=2.4",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3",
+  "ruff>=0.6",
+  "pytest-mock>=3.14",
+  "mypy>=1.11",
+  "sphinx>=7.4",
+  "sphinx-autodoc-typehints>=2.5",
+  "myst-parser>=3.0",
+  "watchdog>=4.0",
+]
+
+[project.scripts]
+app = "entrypoint.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.11"
+pretty = true
+strict = false
+warn_unused_ignores = true
+ignore_missing_imports = true
+namespace_packages = true
+explicit_package_bases = true
+check_untyped_defs = true
+disallow_any_generics = false
+
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E203"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

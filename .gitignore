@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.tox/
+.nox/
+build/
+dist/
+*.egg-info/
+*.log
+coverage.xml
+.coverage*
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+
+# UV
+uv.lock
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env files
+.env
+.env.*
+
+# Docs
+docs/_build/
+docs/_autosummary/
